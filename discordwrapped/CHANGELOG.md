@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2
+
+- Moved measurement availability to an admin command. Wrapped shows observed playtime and voice time, plus message and reaction counts with explicit zeros.
+- Added an admin command to check if BoozyBoi can see and count your current game.
+
 ## 1.4.1
 
 - Made chat totals visible even when the count is zero. Added direct chat-card and message diagnostics commands.
