@@ -8,6 +8,7 @@ from redbot.core import commands
 from .constants import CATEGORIES, THEMES
 from .games import game_details, game_key, game_mode, game_title
 from .personalities import AWARDS, SERVER_AWARDS
+from .privacy import ignored
 from .utils import hour_duration
 from .views import ALLOWED_MENTIONS, safe_text
 
@@ -38,11 +39,12 @@ class AdminCommands(commands.Cog):
     @wrappedset.command(name="enable")
     async def wrapped_enable(self, ctx, confirmation: str = ""):
         """Review the collection notice and enable tracking with CONFIRM."""
-        state, _ = await self.get_context(ctx)
+        state, t = await self.get_context(ctx)
         if confirmation != "CONFIRM":
             return await ctx.send(DISCLOSURE[state.settings["language"]].format(prefix=ctx.clean_prefix),
                                   allowed_mentions=ALLOWED_MENTIONS)
-        await self.apply_setting(ctx, lambda settings: settings.__setitem__("enabled", True))
+        await self.update_settings(ctx.guild, lambda settings: settings.__setitem__("enabled", True))
+        await ctx.send(t("🎉 Wrapped is rolling! I’ll start keeping score from here."))
 
     @wrappedset.command(name="disable")
     async def wrapped_disable(self, ctx):
@@ -84,6 +86,30 @@ class AdminCommands(commands.Cog):
             f"{t('Last operational error')} · {state.last_error or '—'}",
         ))
         await ctx.send(safe_text(text), allowed_mentions=ALLOWED_MENTIONS)
+
+    @wrappedset.command(name="textcheck")
+    async def wrapped_text_check(self, ctx):
+        """Check message collection in this server, with no message content or member data."""
+        state, t = await self.get_context(ctx)
+        async with state.lock:
+            events = state.chat_events.copy()
+            ready = state.live and state.settings["categories"]["text"]
+            excluded = ignored(ctx.channel, state.settings)
+            eligible = state.allowed(ctx.author)
+        lines = [t("💬 Chat check"),
+                 t("New messages can count in this channel.") if ready and not excluded and eligible
+                 and self.bot.intents.guild_messages else t("Something is keeping your messages out of Wrapped.")]
+        if not ready:
+            lines.append(t("⏸️ Message collection is paused."))
+        if excluded:
+            lines.append(t("🚪 This channel or its category is on the Wrapped ignore list."))
+        if not eligible:
+            lines.append(t("🔒 Your consent settings or roles exclude you from tracking."))
+        if not self.bot.intents.guild_messages:
+            lines.append(t("🔌 BoozyBoi isn’t receiving guild message events. Check the Guild Messages intent."))
+        lines.append(t("Since I loaded: {seen} seen · {recorded} counted · {ignored} from ignored channels · "
+                       "{paused} while paused · {ineligible} ineligible · {queue_full} dropped.").format_map(events))
+        await ctx.send("\n".join(lines), allowed_mentions=ALLOWED_MENTIONS)
 
     @wrappedset.command(name="timezone")
     async def wrapped_timezone(self, ctx, name: str = ""):

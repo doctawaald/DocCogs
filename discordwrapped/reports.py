@@ -69,8 +69,27 @@ def observation_page(stats, period, page, t, *, personal=False):
 
 
 def games_page(summary, page, settings):
-    return page("Top games", bars=[(game_title(settings, game), value, duration(value))
+    return page("Top games", emoji="🎮", bars=[(game_title(settings, game), value, duration(value))
                                  for game, value in summary.games.most_common(5)])
+
+
+def chat_page(stats, period, started, settings):
+    t = translator(settings["language"])
+    c = stats.counts
+    title = "The chat was buzzing" if c["messages"] else "Still quiet in the chat"
+    if c["messages"]:
+        caption = "Messages sent"
+    elif settings["categories"]["text"]:
+        caption = "No messages counted for you in this period."
+    else:
+        caption = "Message collection is currently off."
+    days = c["longest_streak"]
+    return Page(coverage(period, started, t), t(title), number(c["messages"]), t(caption), rows=[
+        (t("Reactions added"), number(c["reaction_add"])),
+        (t("Reactions received"), number(c["reaction_receive"])),
+        (t("Messaging days"), number(c["message_days"])),
+        (t("Longest chat streak"), f"{number(days)} {t('day' if days == 1 else 'days')}"),
+    ], emoji="💬", motif="chat")
 
 
 def calendar_month(key, t):
@@ -182,9 +201,11 @@ def game_moment_pages(stats, page, t, period, settings):
             f"{t('around')} {moment:%H:%M}")
     return [
         page("The gang’s favorite games", subtitle=t("The games you kept coming back to together."),
-             bars=[(game_title(settings, title), multi[title], duration(multi[title])) for title in ordered[:5]]),
+             emoji="🎮", bars=[(game_title(settings, title), multi[title], duration(multi[title]))
+                              for title in ordered[:5]]),
         page("Everyone showed up", hero=game_title(settings, game),
              subtitle=game_details(settings, game).get("description") or t("The gang was out in force."),
+             emoji="🎉", motif="games",
              rows=[(t("Online at once"), number(stats.multiplayer_peaks[game])),
                    (t("When it happened"), when)]),
     ]
@@ -231,14 +252,21 @@ def personal(name, stats, period, settings, started, companion_names, channel_na
         return Page(heading, t(title), **kwargs)
 
     if not stats.members:
-        empty = page("Wrapped", hero=name, subtitle=t("No activity was observed for this period."))
+        empty = page("Wrapped", hero=name, subtitle=t("No activity was observed for this period."),
+                     emoji="👋", motif="cover")
+        pages = [empty, chat_page(stats, period, started, settings)]
         if stats.observation or stats.first_activity is not None:
-            return [empty, observation_page(stats, period, page, t, personal=True)]
-        return [empty]
-    pages = [page("Your Discord activity", hero=name)]
+            pages.append(observation_page(stats, period, page, t, personal=True))
+        return pages
+    pages = [page("Your Discord activity", hero=name, emoji="🎉", motif="cover", rows=[
+        (t("Messages"), number(c["messages"])),
+        (t("Connected"), duration(c["voice"])),
+        (t("Gaming time"), duration(c["gaming"])),
+    ]), chat_page(stats, period, started, settings)]
     if c["voice"]:
         pages.extend([
-            page("Voice activity", hero=duration(c["voice"]), subtitle=t("Connected"), rows=[
+            page("Hanging out in voice", hero=duration(c["voice"]), subtitle=t("Connected"), emoji="🎙️",
+                 motif="voice", rows=[
                 (t("Active (with company and unmuted)"), duration(c["active"])),
                 (t("Voice sessions"), number(c["voice_sessions"])),
                 (t("Longest voice session"), duration(c["voice_longest"])),
@@ -259,13 +287,14 @@ def personal(name, stats, period, settings, started, companion_names, channel_na
         first = min(x[0] for x in stats.game_dates.values())
         last = max(x[1] for x in stats.game_dates.values())
         pages.extend([
-            page("Gaming activity", hero=duration(c["gaming"]), rows=[
+            page("Game on", hero=duration(c["gaming"]), emoji="🎮", motif="games", rows=[
                 (t("Gaming sessions"), number(c["gaming_sessions"])),
                 (t("Unique games"), number(c["games"])),
                 (t("Longest gaming session"), duration(c["gaming_longest"])),
                 (t("Average gaming session"), duration(c["gaming_average"])),
                 (t("Gaming while in voice"), duration(c["gaming_voice"])),
-                (t("First / last observed"), f"{period.local(first):%Y-%m-%d} / {period.local(last):%Y-%m-%d}"),
+                (t("First seen"), f"{period.local(first):%Y-%m-%d}"),
+                (t("Last seen"), f"{period.local(last):%Y-%m-%d}"),
             ]),
             games_page(stats, page, settings),
         ])
@@ -289,13 +318,6 @@ def personal(name, stats, period, settings, started, companion_names, channel_na
                     for key, value in stats.channels[kind].most_common() if key in channel_names][:5]
         if channels:
             pages.append(page("Top channels", subtitle=t(title), bars=channels))
-    if c["messages"] or c["reaction_add"] or c["reaction_receive"]:
-        pages.append(page("Text and reactions", hero=number(c["messages"]), subtitle=t("Messages"), rows=[
-            (t("Reactions added"), number(c["reaction_add"])),
-            (t("Reactions received"), number(c["reaction_receive"])),
-            (t("Messaging days"), number(c["message_days"])),
-            (t("Current / longest streak"), f"{c['current_streak']} / {c['longest_streak']}"),
-        ]))
     pages.extend(highlights(stats, companion_names, page, t, period, settings))
     pages.extend(game_moment_pages(stats, page, t, period, settings))
     labels = {"voice": "Voice", "gaming": "Gaming time", "messages": "Messages"}
@@ -327,7 +349,7 @@ def personal(name, stats, period, settings, started, companion_names, channel_na
         pages.append(page("Personality and awards", hero=t("Still finding your rhythm"),
                           subtitle=t("More activity is needed for an award.")))
     joke = t("Apparently, bedtime is negotiable.") if settings["humor"] and c["night_voice"] >= 7200 else ""
-    pages.append(page("Wrapped at a glance", hero=name, subtitle=joke, rows=[
+    pages.append(page("Wrapped at a glance", hero=name, subtitle=joke, emoji="✨", motif="cover", rows=[
         (t("Connected"), duration(c["voice"])),
         (t("Gaming time"), duration(c["gaming"])),
         (t("Messages"), number(c["messages"])),

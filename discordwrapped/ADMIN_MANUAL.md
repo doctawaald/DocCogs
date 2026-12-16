@@ -18,6 +18,7 @@ In the table, `[p]` is the prefix configured in Red. For example, `[p]wrappedset
 |---|---|
 | `enable [CONFIRM]` / `disable` | Show the disclosure, enable collection after confirmation, or stop collection and scheduled sends. |
 | `status` / `diagnostics` | Show state, intents, active sessions, queue depth, schema version, last checkpoint and recent failure. The bot owner also sees the global database size. |
+| `textcheck` | Check whether your current channel and account are eligible, and see aggregate message-event counters since the cog loaded. |
 | `timezone [Europe/Brussels]` | Show or set the guild's IANA timezone. Dates, publication times, clock charts and night classifications use it. |
 | `language en\|nl` | Set report and command feedback language. Red help and command names are English. |
 | `tracking <voice\|gaming\|text\|reactions> <true\|false>` | Toggle a category. Measuring gaming time in voice requires both voice and gaming tracking. |

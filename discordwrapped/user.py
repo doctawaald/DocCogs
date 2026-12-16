@@ -80,6 +80,21 @@ class UserCommands(commands.Cog):
         """Open the report covering all retained activity."""
         await self.open_personal(ctx, "alltime")
 
+    @wrapped.command(name="chat")
+    async def wrapped_chat(self, ctx, *, period: str = "year"):
+        """Get just your chat and reaction card in a DM, including when the count is zero."""
+        if not await self.command_slot(ctx):
+            return
+        state, t = await self.get_context(ctx)
+        if not state.settings["enabled"]:
+            return await ctx.send(t("Tracking is disabled in this server."))
+        guild, viewer = ctx.guild, ctx.author
+
+        async def factory(spec, theme):
+            return await self.make_report(guild, viewer, state, spec, theme, target=viewer, chat_only=True)
+
+        await self.send_report(ctx, state, period, factory, private=True, export=True)
+
     @wrapped.command(name="previous")
     async def wrapped_previous(self, ctx, kind: str = "year"):
         """Open the previous week, month or year."""

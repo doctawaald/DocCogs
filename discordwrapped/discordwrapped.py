@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import time
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -45,6 +45,7 @@ class GuildState:
     last_retention: int = 0
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     message_ids: OrderedDict = field(default_factory=OrderedDict)
+    chat_events: Counter = field(default_factory=Counter)
 
     def clock(self):
         self.last_clock = max(self.last_clock, time.time())
@@ -335,12 +336,13 @@ class DiscordWrapped(EventListeners, UserCommands, AdminCommands):
                 return None
 
     async def make_report(self, guild, viewer, state, spec, theme=None, *, target=None, compare=None,
-                          public=False, image=True):
+                          public=False, image=True, chat_only=False):
         async with self.report_limit:
             return await self.build_report(guild, viewer, state, spec, theme, target=target,
-                                           compare=compare, public=public, image=image)
+                                           compare=compare, public=public, image=image, chat_only=chat_only)
 
-    async def build_report(self, guild, viewer, state, spec, theme, *, target, compare, public, image):
+    async def build_report(self, guild, viewer, state, spec, theme, *, target, compare, public, image,
+                           chat_only=False):
         period, settings, started = await self.snapshot(guild, state, spec)
         t = translator(settings["language"])
         theme = theme or settings["theme"]
@@ -349,7 +351,10 @@ class DiscordWrapped(EventListeners, UserCommands, AdminCommands):
         names = self.public_members(guild, state)
         if target is not None:
             item, _, _ = await self.statistics.report(guild.id, period, user=target.id,
-                                                     insights=True, **options)
+                                                     insights=not chat_only, **options)
+            if chat_only:
+                page = reports.chat_page(item, period, started, settings)
+                return reports.Report([page], theme, await self.avatar(target) if image else None)
             if not public and item.members:
                 public_channels = self.channel_names(guild, settings, viewer, public=True)
                 item.percentiles = await self.statistics.percentiles(

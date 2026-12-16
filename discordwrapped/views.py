@@ -19,7 +19,7 @@ async def presentation(renderer, page, theme, avatar, limit, t):
         if len(png) <= limit:
             file = discord.File(BytesIO(png), filename="wrapped.png",
                                 description=page.text()[:1000])
-            return f"**{safe_text(page.title, 190)}**", file
+            return f"{page.emoji + ' ' if page.emoji else ''}**{safe_text(page.title, 190)}**", file
     except (OSError, ValueError, RuntimeError):
         pass
     return safe_text(f"{page.text()}\n\n{t('Report image unavailable.')}"), None
@@ -40,15 +40,18 @@ class ReportView(discord.ui.View):
         self.index = 0
         self.message = None
         self.lock = asyncio.Lock()
-        for button, label in ((self.first, "First"), (self.previous, "Previous"),
-                              (self.next, "Next"), (self.last, "Last"),
-                              (self.export, "Summary PNG"), (self.close, "Close")):
+        for button, label, emoji in ((self.first, "First", "⏮️"), (self.previous, "Previous", "◀️"),
+                                      (self.next, "Next", "▶️"), (self.last, "Last", "⏭️"),
+                                      (self.export, "Summary PNG", "🎁"), (self.close, "Close", "✖️")):
             button.label = t(label)
-        periods = discord.ui.Select(placeholder=t("Change period"), row=2, options=[
+            button.emoji = emoji
+        periods = discord.ui.Select(placeholder="📅 " + t("Change period"), row=2, options=[
             discord.SelectOption(label=t(label), value=key) for key, label in PERIODS.items()
         ])
-        themes = discord.ui.Select(placeholder=t("Change theme"), row=3, options=[
-            discord.SelectOption(label=key.title(), value=key) for key in THEMES
+        theme_emoji = {"midnight": "🌙", "neon": "💖", "retro": "🕹️",
+                       "minimal": "🫧", "ocean": "🌊", "chaos": "⚡"}
+        themes = discord.ui.Select(placeholder="🎨 " + t("Change theme"), row=3, options=[
+            discord.SelectOption(label=key.title(), value=key, emoji=theme_emoji[key]) for key in THEMES
         ])
         periods.callback = self.change_period
         themes.callback = self.change_theme
