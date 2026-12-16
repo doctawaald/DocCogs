@@ -1,0 +1,26 @@
+{
+  "name": "DiscordWrapped",
+  "short": "Local Discord activity reports for BoozyBoi",
+  "description": "Privacy-aware voice, presence and text statistics with graphical Wrapped reports.",
+  "author": [
+    "BoozyBoi contributors"
+  ],
+  "requirements": [
+    "aiosqlite>=0.20,<1",
+    "Pillow>=11,<13",
+    "tzdata>=2025.2"
+  ],
+  "min_bot_version": "3.5.0",
+  "min_python_version": [
+    3,
+    11,
+    0
+  ],
+  "tags": [
+    "statistics",
+    "voice",
+    "wrapped"
+  ],
+  "type": "COG",
+  "end_user_data_statement": "Stores guild and member IDs, channel IDs, activity times and counts, observed game names and reaction emoji, reply recipient IDs in aggregate counts, voice and overlapping-game group membership, and consent and visibility preferences. Does not store message bodies, DMs, or audio. Users can export or delete their records."
+}
