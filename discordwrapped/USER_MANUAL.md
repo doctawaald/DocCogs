@@ -50,7 +50,7 @@ Use the **First**, **Previous**, **Next** and **Last** buttons to navigate. The 
 - Personality and server awards describe observed activity. Awards use minimum samples, configurable thresholds and deterministic scores. If an award does not qualify, the report uses a neutral fallback.
 - Server totals can include non-ranking members. Public rankings, names and awards use eligible members who turned on both public visibility and rankings.
 - Server totals include tracked activity from restricted channels unless an admin excludes them. Public channel lists, named rankings and comparisons omit restricted channels. A personal report can include your own activity in a restricted channel you can currently see.
-- The measurement availability card shows the time that BoozyBoi was connected with the category and Discord intent enabled. It does not measure activity or guarantee coverage in each channel. Historical periods can precede this measurement.
+- Wrapped shows elapsed time for gaming and voice, and counts for messages and reactions. Categories with no observed activity show zero on the cover.
 - Occupied voice time measures the elapsed time with at least one tracked person in each channel. Peak occupancy is the highest simultaneous tracked headcount per channel. Participation uses the earliest retained activity within the report's visible scope.
 
 ## Privacy controls

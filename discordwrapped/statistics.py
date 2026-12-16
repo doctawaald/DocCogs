@@ -114,11 +114,7 @@ class Statistics:
                             if len(visible) > 1:
                                 public_cohorts.append((visible, value))
             if insights:
-                observation = await db.execute_fetchall(
-                    """SELECT category, sum(seconds) FROM observation
-                       WHERE guild=? AND slot>=? AND slot<? GROUP BY category""", args[:3]
-                )
-                result.observation.update(dict(observation))
+                result.observation.update(await self.observed_time(db, *args[:3]))
                 await self.first_activity(db, result, guild, period, end, user, channels)
                 scope = channels if user is not None or ranking_channels is None else ranking_channels
                 await self.game_hangouts(db, result, args[:3], user, scope)
@@ -151,6 +147,17 @@ class Statistics:
             c["games"] = len(item.games)
             c["companions"] = max(c["companions"], len(item.companions))
         return result, by_member, pairs
+
+    @staticmethod
+    async def observed_time(db, guild, start, end):
+        return dict(await db.execute_fetchall(
+            """SELECT category, sum(seconds) FROM observation
+               WHERE guild=? AND slot>=? AND slot<? GROUP BY category""", (guild, start, end)
+        ))
+
+    async def measurement_coverage(self, guild, period):
+        async with self.database.read() as db:
+            return await self.observed_time(db, guild, bucket(period.start), min(period.end, period.now + 1))
 
     @staticmethod
     async def game_hangouts(db, result, args, user, channels):
@@ -209,10 +216,7 @@ class Statistics:
             for start, end in windows:
                 left, right = (int(datetime.combine(day, time.min, period.zone).timestamp())
                                for day in (start, end))
-                availability = dict(await db.execute_fetchall(
-                    """SELECT category, sum(seconds) FROM observation
-                       WHERE guild=? AND slot>=? AND slot<? GROUP BY category""", (guild, left, right)
-                ))
+                availability = await self.observed_time(db, guild, left, right)
                 values = dict(await db.execute_fetchall(
                     """SELECT kind, sum(value) FROM facts WHERE guild=? AND slot>=? AND slot<? AND user=?
                        AND (channel=0 OR channel IN (SELECT value FROM json_each(?)))

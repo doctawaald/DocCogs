@@ -55,17 +55,13 @@ def activity_kind(summary):
     return next((kind for kind in ("voice", "gaming", "messages") if summary.counts[kind]), None)
 
 
-def observation_page(stats, period, page, t, *, personal=False):
-    rows = [(t(label), duration(stats.observation[key]) if stats.observation[key] else "—")
-            for key, label in (("voice", "Voice"), ("gaming", "Gaming activity"),
-                               ("text", "Messages"), ("reactions", "Reactions"))]
-    if personal and stats.first_activity is not None:
-        rows.append((t("First retained activity"),
-                     period.local(stats.first_activity).strftime("%Y-%m-%d %H:%M")))
-    subtitle = t("Time connected with collection and gateway intents enabled.") if stats.observation else (
-        t("No measurement availability recorded for this period.")
-    )
-    return page("Measurement availability", subtitle=subtitle, rows=rows)
+def activity_rows(counts, t, *, server=False):
+    return [
+        (t("Gaming time (member-hours)" if server else "Gaming time"), duration(counts["gaming"])),
+        (t("Voice hours (member-hours)" if server else "Voice"), duration(counts["voice"])),
+        (t("Messages sent"), number(counts["messages"])),
+        (t("Reactions added"), number(counts["reaction_add"])),
+    ]
 
 
 def games_page(summary, page, settings):
@@ -251,18 +247,14 @@ def personal(name, stats, period, settings, started, companion_names, channel_na
     def page(title, **kwargs):
         return Page(heading, t(title), **kwargs)
 
+    totals = activity_rows(c, t)
     if not stats.members:
-        empty = page("Wrapped", hero=name, subtitle=t("No activity was observed for this period."),
-                     emoji="👋", motif="cover")
-        pages = [empty, chat_page(stats, period, started, settings)]
-        if stats.observation or stats.first_activity is not None:
-            pages.append(observation_page(stats, period, page, t, personal=True))
-        return pages
-    pages = [page("Your Discord activity", hero=name, emoji="🎉", motif="cover", rows=[
-        (t("Messages"), number(c["messages"])),
-        (t("Connected"), duration(c["voice"])),
-        (t("Gaming time"), duration(c["gaming"])),
-    ]), chat_page(stats, period, started, settings)]
+        return [page("Wrapped", hero=name, subtitle=t("No activity was observed for this period."),
+                     emoji="👋", motif="cover", rows=totals)]
+    if stats.first_activity is not None:
+        totals.append((t("First retained activity"), period.local(stats.first_activity).strftime("%Y-%m-%d")))
+    pages = [page("Your Discord activity", hero=name, emoji="🎉", motif="cover", rows=totals),
+             chat_page(stats, period, started, settings)]
     if c["voice"]:
         pages.extend([
             page("Hanging out in voice", hero=duration(c["voice"]), subtitle=t("Connected"), emoji="🎙️",
@@ -334,7 +326,6 @@ def personal(name, stats, period, settings, started, companion_names, channel_na
             rows.append((t(labels[key]), f"{fmt(current)} / {fmt(previous)} · {sign}{fmt(abs(current - previous))}"))
         pages.append(page("The year before", subtitle=t("This period compared with the same dates last year."), rows=rows))
     pages.extend(trend_pages(stats, page, t))
-    pages.append(observation_page(stats, period, page, t, personal=True))
     start, end = settings["night"]
     pages.append(page("Nighttime activity", subtitle=f"{start:02}:00 → {end:02}:00 · {period.zone.key}",
                       rows=[(t("Voice at night"), duration(c["night_voice"])),
@@ -350,9 +341,7 @@ def personal(name, stats, period, settings, started, companion_names, channel_na
                           subtitle=t("More activity is needed for an award.")))
     joke = t("Apparently, bedtime is negotiable.") if settings["humor"] and c["night_voice"] >= 7200 else ""
     pages.append(page("Wrapped at a glance", hero=name, subtitle=joke, emoji="✨", motif="cover", rows=[
-        (t("Connected"), duration(c["voice"])),
-        (t("Gaming time"), duration(c["gaming"])),
-        (t("Messages"), number(c["messages"])),
+        *activity_rows(c, t),
         (t("Voice companions"), number(c["companions"])),
         (t("Personality and awards"), awards[0][0] if awards else t("Still finding your rhythm")),
     ]))
@@ -386,18 +375,13 @@ def server(name, stats, members, pairs, names, channel_names, period, settings, 
     def page(title, **kwargs):
         return Page(heading, t(title), **kwargs)
 
+    totals = activity_rows(stats.counts, t, server=True)
     if not stats.members:
-        pages = [page("Server activity", hero=name, subtitle=t("No activity was observed for this period."))]
-        if stats.observation:
-            pages.append(observation_page(stats, period, page, t))
-        return pages
-    totals = [("Voice hours (member-hours)", duration(stats.counts["voice"])),
-              ("Gaming time (member-hours)", duration(stats.counts["gaming"])),
-              ("Messages", number(stats.counts["messages"])),
-              ("Active members", number(len(stats.members))),
-              ("Unique games", number(len(stats.games)))]
-    pages = [page("Server activity", hero=name, rows=[(t(label), value) for label, value in totals])]
-    pages.append(observation_page(stats, period, page, t))
+        return [page("Server activity", hero=name, subtitle=t("No activity was observed for this period."),
+                     rows=totals)]
+    totals.extend([(t("Active members"), number(len(stats.members))),
+                   (t("Unique games"), number(len(stats.games)))])
+    pages = [page("Server activity", hero=name, rows=totals)]
     if stats.new_members or stats.returning_members:
         pages.append(page("Participation", subtitle=t("Based on retained activity in this report's scope."), rows=[
             (t("First observed this period"), number(stats.new_members)),

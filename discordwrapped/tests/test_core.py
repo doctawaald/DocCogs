@@ -585,13 +585,35 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
         stats.counts["gaming"] = 100
         stats.games["Raid"] = 100
         stats.game_dates["Raid"] = (now - 100, now)
+        stats.observation.update({"gaming": 12840, "voice": 12840, "text": 12840, "reactions": 12840})
         pages = reports.personal("Alex", stats, period, settings, now, {}, {}, True)
+        totals = dict(pages[0].rows)
+        self.assertEqual(totals["Gamestijd"], "2 min")
+        self.assertEqual(totals["Spraak"], "0 min")
+        self.assertEqual(totals["Berichten verstuurd"], "0")
+        self.assertEqual(totals["Reacties geplaatst"], "0")
+        self.assertFalse(any("3 h 34 min" in page.text() for page in pages))
         self.assertEqual((pages[1].title, pages[1].hero), ("Nog stil in de chat", "0"))
         with Image.open(BytesIO(render(pages[1]))) as image:
             self.assertEqual(image.size, (1200, 900))
         stats.counts["messages"] = 12
         page = reports.chat_page(stats, period, now, settings)
         self.assertEqual((page.title, page.hero, page.emoji), ("De chat ging los", "12", "💬"))
+
+    def test_empty_personal_and_server_reports_show_zero_activity_without_coverage(self):
+        from discordwrapped import reports
+
+        stats = Summary()
+        stats.observation.update({"text": 12840, "reactions": 12840})
+        now = stamp()
+        period = report_period("year", now, "Europe/Brussels")
+        personal = reports.personal("Alex", stats, period, DEFAULTS, now, {}, {}, True)
+        server = reports.server("Boozy", stats, {}, {}, {}, {}, period, DEFAULTS, now, None)
+        for pages in (personal, server):
+            self.assertEqual(len(pages), 1)
+            self.assertEqual(dict(pages[0].rows)["Messages sent"], "0")
+            self.assertEqual(dict(pages[0].rows)["Reactions added"], "0")
+            self.assertNotIn("3 h 34 min", pages[0].text())
 
     def test_public_scope_excludes_hidden_and_partially_restricted_channels(self):
         from discordwrapped.discordwrapped import DiscordWrapped
@@ -651,6 +673,8 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNotNone(bot.get_command("wrapped privacy delete"))
                 self.assertIsNotNone(bot.get_command("wrapped chat"))
                 self.assertIsNotNone(bot.get_command("wrappedset textcheck"))
+                self.assertIsNotNone(bot.get_command("wrappedset gamecheck"))
+                self.assertIsNotNone(bot.get_command("wrappedset coverage"))
                 self.assertIsNotNone(bot.get_command("wrappedset schedule channel"))
                 self.assertIn("on_voice_state_update", bot.extra_events)
                 self.assertIn("on_message", bot.extra_events)

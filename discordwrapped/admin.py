@@ -5,7 +5,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import discord
 from redbot.core import commands
 
+from . import reports
 from .constants import CATEGORIES, THEMES
+from .events import game_names
 from .games import game_details, game_key, game_mode, game_title
 from .personalities import AWARDS, SERVER_AWARDS
 from .privacy import ignored
@@ -110,6 +112,45 @@ class AdminCommands(commands.Cog):
         lines.append(t("Since I loaded: {seen} seen · {recorded} counted · {ignored} from ignored channels · "
                        "{paused} while paused · {ineligible} ineligible · {queue_full} dropped.").format_map(events))
         await ctx.send("\n".join(lines), allowed_mentions=ALLOWED_MENTIONS)
+
+    @wrappedset.command(name="gamecheck")
+    async def wrapped_game_check(self, ctx):
+        """Check which game BoozyBoi can currently see for your own Discord account."""
+        state, t = await self.get_context(ctx)
+        async with state.lock:
+            active = state.live and state.settings["categories"]["gaming"]
+            eligible = state.allowed(ctx.author)
+            member = ctx.guild.get_member(ctx.author.id) or ctx.author
+            visible = game_names(member, state.settings) if eligible else frozenset()
+            tracked = state.tracker.games.get(ctx.author.id)
+            counting = tracked[0] if tracked else frozenset()
+        if not active:
+            hint = t("⏸️ Game tracking is paused.")
+        elif not eligible:
+            hint = t("🔒 Your consent settings or roles exclude you from tracking.")
+        elif not self.bot.intents.presences:
+            hint = t("🔌 The Presence intent is off.")
+        elif not visible:
+            hint = t("👀 I can’t see a game right now. Check whether Discord shows it on your profile.")
+        else:
+            hint = f"👀 {t('Visible now')} · {', '.join(sorted(visible))}"
+        lines = [t("🎮 Game check"), hint, f"🎯 {t('Now counting')} · {', '.join(sorted(counting)) or '—'}"]
+        await ctx.send(safe_text("\n".join(lines)), allowed_mentions=ALLOWED_MENTIONS)
+
+    @wrappedset.command(name="coverage")
+    async def wrapped_coverage(self, ctx, *, period: str = "year"):
+        """Show technical measurement availability for a selected period, in server time."""
+        state, t = await self.get_context(ctx)
+        try:
+            window, _, started = await self.snapshot(ctx.guild, state, period)
+        except (ValueError, OverflowError):
+            return await ctx.send_help()
+        observed = await self.statistics.measurement_coverage(ctx.guild.id, window)
+        lines = [t("🛠️ Measurement coverage"), reports.coverage(window, started, t)]
+        for key, label in (("gaming", "Gaming time"), ("voice", "Voice"),
+                           ("text", "Messages"), ("reactions", "Reactions")):
+            lines.append(f"{t(label)} · {hour_duration(observed[key]) if key in observed else '—'}")
+        await ctx.send(safe_text("\n".join(lines)), allowed_mentions=ALLOWED_MENTIONS)
 
     @wrappedset.command(name="timezone")
     async def wrapped_timezone(self, ctx, name: str = ""):
