@@ -80,20 +80,36 @@ class EventListeners(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message):
-        if message.guild is None or message.webhook_id or not isinstance(message.author, discord.Member):
+        if message.guild is None or message.webhook_id or message.author.bot:
             return
         state = self.states.get(message.guild.id)
         if state is None:
             return
         async with state.lock:
-            if (state.live and state.settings["categories"]["text"] and state.allowed(message.author)
-                    and not ignored(message.channel, state.settings) and self.accept_message(state, message.id)):
-                stamp = state.clock()
-                state.tracker.fact(message.author.id, message.channel.id, "messages", stamp)
-                recipient = reply_recipient(message)
-                if recipient and state.allowed(recipient):
-                    state.tracker.fact(message.author.id, message.channel.id, "reply_to", stamp,
-                                       label=str(recipient.id))
+            state.chat_events["seen"] += 1
+            if not state.live or not state.settings["categories"]["text"]:
+                state.chat_events["paused"] += 1
+                return
+            if ignored(message.channel, state.settings):
+                state.chat_events["ignored"] += 1
+                return
+            author = message.author
+            if not isinstance(author, discord.Member):
+                author = message.guild.get_member(author.id) or author
+            if not state.allowed(author):
+                state.chat_events["ineligible"] += 1
+                return
+            if not self.accept_message(state, message.id):
+                return
+            stamp = state.clock()
+            if not state.tracker.fact(author.id, message.channel.id, "messages", stamp):
+                state.chat_events["queue_full"] += 1
+                return
+            state.chat_events["recorded"] += 1
+            recipient = reply_recipient(message)
+            if recipient and state.allowed(recipient):
+                state.tracker.fact(author.id, message.channel.id, "reply_to", stamp,
+                                   label=str(recipient.id))
 
     @staticmethod
     def accept_message(state, message_id):

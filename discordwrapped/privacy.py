@@ -1,5 +1,8 @@
 def allowed(member, settings, preference):
-    if member.bot or any(role.id in settings["ignored_roles"] for role in member.roles):
+    roles = getattr(member, "roles", None)
+    ignored_roles = settings["ignored_roles"]
+    if member.bot or (ignored_roles and
+                      (roles is None or any(role.id in ignored_roles for role in roles))):
         return False
     consent = preference[0] if preference else None
     return consent == 1 if settings["consent"] == "optin" else consent != 0

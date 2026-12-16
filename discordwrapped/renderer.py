@@ -25,6 +25,8 @@ class Page:
     heat: list = field(default_factory=list)
     fallback: str = ""
     hero_fallback: str = ""
+    emoji: str = ""
+    motif: str = ""
 
     def text(self):
         parts = [self.eyebrow, self.title, self.hero, self.hero_fallback, self.subtitle, self.fallback]
@@ -71,6 +73,34 @@ def line(draw, text, x, y, limit, size, color, *, bold=False, minimum=19):
     draw.text((x, y), text, fill=color, font=face, anchor="lt")
 
 
+def sticker(draw, motif, accent, panel, curve):
+    draw.rounded_rectangle((803, 220, 1085, 394), 42, fill=curve)
+    if motif == "chat":
+        draw.rounded_rectangle((833, 244, 990, 318), 26, fill=accent)
+        draw.polygon(((856, 310), (856, 334), (882, 314)), fill=accent)
+        for x in (873, 907, 941):
+            draw.ellipse((x, 274, x + 13, 287), fill=panel)
+        draw.rounded_rectangle((935, 326, 1052, 370), 18, fill=panel)
+        draw.polygon(((1019, 365), (1039, 365), (1039, 381)), fill=panel)
+    elif motif == "games":
+        draw.rounded_rectangle((842, 262, 1047, 353), 45, fill=accent)
+        for x, y in ((893, 285), (898, 278), (996, 281), (1012, 298)):
+            draw.rounded_rectangle((x, y, x + 13, y + 13), 3, fill=panel)
+        draw.rectangle((882, 296, 916, 307), fill=panel)
+        draw.rectangle((894, 285, 905, 319), fill=panel)
+    elif motif == "voice":
+        for i, height in enumerate((28, 54, 91, 128, 84, 49, 25)):
+            x = 845 + i * 31
+            draw.rounded_rectangle((x, 307 - height / 2, x + 13, 307 + height / 2), 7, fill=accent)
+    else:
+        draw.line((857, 335, 914, 272, 969, 335, 1026, 259), fill=accent, width=13, joint="curve")
+        for x, y in ((857, 335), (914, 272), (969, 335), (1026, 259)):
+            draw.ellipse((x - 11, y - 11, x + 11, y + 11), fill=accent)
+    for x, y in ((786, 258), (1101, 347), (1044, 201)):
+        draw.line((x - 7, y, x + 7, y), fill=accent, width=3)
+        draw.line((x, y - 7, x, y + 7), fill=accent, width=3)
+
+
 def render(page, theme="midnight", avatar=None):
     bg, panel, accent, fg, muted = THEMES[theme]
     curve = tuple(round(base * 0.62 + highlight * 0.38) for base, highlight in
@@ -78,9 +108,12 @@ def render(page, theme="midnight", avatar=None):
     image = Image.new("RGB", (WIDTH, HEIGHT), bg)
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((53, 55, 1147, 845), 44, fill=panel)
-    for i in range(5):
-        draw.arc((885 - i * 21, -115 + i * 24, 1520 + i * 27, 392 - i * 19),
-                 65, 145, fill=curve, width=3)
+    if page.motif:
+        sticker(draw, page.motif, accent, bg, curve)
+    else:
+        for i in range(5):
+            draw.arc((885 - i * 21, -115 + i * 24, 1520 + i * 27, 392 - i * 19),
+                     65, 145, fill=curve, width=3)
     draw.rounded_rectangle((90, 95, 155, 103), 4, fill=accent)
     line(draw, page.eyebrow.upper(), 172, 87, 900, 22, muted, bold=True, minimum=14)
     avatar_width = 0
@@ -104,10 +137,10 @@ def render(page, theme="midnight", avatar=None):
             glyphs = hero.replace("\ufe0f", "").replace("\ufe0e", "")
             if "\u200d" in glyphs or any(bytes(face.getmask(symbol)) == missing for symbol in glyphs):
                 hero = page.hero_fallback
-        line(draw, hero, 89, 238, 1000 - avatar_width, 106, accent, bold=True)
+        line(draw, hero, 89, 238, 680 if page.motif else 1000 - avatar_width, 106, accent, bold=True)
     if page.subtitle:
-        line(draw, page.subtitle, 91, 358 if page.hero else 240, 1000, 29, muted)
-    y = 425 if page.hero else 305 if page.subtitle else 267
+        line(draw, page.subtitle, 91, 358 if page.hero else 240, 675 if page.motif else 1000, 29, muted)
+    y = 425 if page.hero or page.motif else 305 if page.subtitle else 267
     if page.heat:
         days, values = page.heat
         peak = max(1, max((value for row in values for value in row), default=0))
@@ -134,7 +167,7 @@ def render(page, theme="midnight", avatar=None):
             line(draw, display, 914, y + 4, 179, 23, muted)
             y += 38
     if page.rows:
-        columns = 2 if len(page.rows) > 5 else 1
+        columns = 2 if len(page.rows) > 5 or page.motif == "chat" else 1
         col_width = 508
         for i, (label, value) in enumerate(page.rows[:12]):
             col = i % columns

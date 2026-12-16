@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- Made chat totals visible even when the count is zero. Added direct chat-card and message diagnostics commands.
+- Counted eligible guild messages with uncached authors while preserving privacy and ignored-role checks.
+- Added illustrated cards, emoji controls and friendlier Dutch bot replies.
+
 ## 1.4.0
 
 - Made multiplayer the default and added separate solo and multiplayer favorite cards with friendlier game copy.

@@ -17,6 +17,7 @@ Run commands in a guild where BoozyBoi is present. In the syntax below, `[p]` me
 | `[p]wrapped compare @member [period]` | Sends your comparison by DM when both profiles permit it. |
 | `[p]wrapped leaderboard [category] [period]` | Displays opt-in rankings for `voice`, `gaming`, `messages`, `stream` or `duos`. |
 | `[p]wrapped stats [period]` | Sends a short text summary by DM. |
+| `[p]wrapped chat [period]` | Sends your chat card directly, including an explicit zero if no messages were counted. |
 | `[p]wrapped awards [period]` | Sends your primary personality, other eligible awards and criteria by DM. |
 | `[p]wrapped theme [theme] [period]` | Lists themes or opens your report in the requested theme. |
 | `[p]wrapped export [period]` | Sends a standalone summary PNG by DM. |

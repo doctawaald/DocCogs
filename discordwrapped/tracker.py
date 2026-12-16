@@ -43,6 +43,8 @@ class Tracker:
             self.facts[key] = (value, at, last)
         else:
             self.dropped += 1
+            return False
+        return True
 
     def duration(self, user, channel, kind, start, end, label="", session=""):
         for _, left, right in segments(start, end):

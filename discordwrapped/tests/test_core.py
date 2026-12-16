@@ -544,6 +544,55 @@ class DatabaseTests(unittest.IsolatedAsyncioTestCase):
 
 
 class DiscordTests(unittest.IsolatedAsyncioTestCase):
+    async def test_guild_message_listener_counts_uncached_humans_without_content(self):
+        import discord
+        from discordwrapped.discordwrapped import GuildState
+        from discordwrapped.events import EventListeners
+
+        zone = ZoneInfo("Europe/Brussels")
+        author = SimpleNamespace(id=12, bot=False)
+        guild = SimpleNamespace(id=1, get_member=lambda _: None)
+        tracked = SimpleNamespace(id=10, parent_id=None, category_id=None)
+        state = GuildState(deepcopy(DEFAULTS), {}, Tracker(), 0, live=True)
+        state.clock = lambda: int(datetime(2026, 12, 16, 20, tzinfo=zone).timestamp())
+        listener = EventListeners()
+        listener.states = {1: state}
+        message = SimpleNamespace(id=100, author=author, guild=guild, channel=tracked,
+                                  webhook_id=None, type=discord.MessageType.default)
+        await listener.on_message(message)
+        await listener.on_message(message)
+        self.assertEqual(state.chat_events["recorded"], 1)
+        self.assertEqual(sum(row[0] for row in state.tracker.facts.values()), 1)
+        state.settings["ignored_roles"] = [42]
+        message.id += 1
+        await listener.on_message(message)
+        self.assertEqual(state.chat_events["ineligible"], 1)
+        state.settings["ignored_roles"] = []
+        state.preferences[author.id] = (0, "private", 0)
+        message.id += 1
+        await listener.on_message(message)
+        self.assertEqual(state.chat_events["ineligible"], 2)
+
+    def test_chat_card_is_visible_when_only_games_were_counted(self):
+        from discordwrapped import reports
+
+        stats = Summary()
+        settings = deepcopy(DEFAULTS)
+        settings["language"] = "nl"
+        now = stamp()
+        period = report_period("year", now, "Europe/Brussels")
+        stats.members.add(1)
+        stats.counts["gaming"] = 100
+        stats.games["Raid"] = 100
+        stats.game_dates["Raid"] = (now - 100, now)
+        pages = reports.personal("Alex", stats, period, settings, now, {}, {}, True)
+        self.assertEqual((pages[1].title, pages[1].hero), ("Nog stil in de chat", "0"))
+        with Image.open(BytesIO(render(pages[1]))) as image:
+            self.assertEqual(image.size, (1200, 900))
+        stats.counts["messages"] = 12
+        page = reports.chat_page(stats, period, now, settings)
+        self.assertEqual((page.title, page.hero, page.emoji), ("De chat ging los", "12", "💬"))
+
     def test_public_scope_excludes_hidden_and_partially_restricted_channels(self):
         from discordwrapped.discordwrapped import DiscordWrapped
 
@@ -600,8 +649,11 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
                 first = bot.get_cog("DiscordWrapped")
                 self.assertIsInstance(first, DiscordWrapped)
                 self.assertIsNotNone(bot.get_command("wrapped privacy delete"))
+                self.assertIsNotNone(bot.get_command("wrapped chat"))
+                self.assertIsNotNone(bot.get_command("wrappedset textcheck"))
                 self.assertIsNotNone(bot.get_command("wrappedset schedule channel"))
                 self.assertIn("on_voice_state_update", bot.extra_events)
+                self.assertIn("on_message", bot.extra_events)
                 self.assertIsNotNone(bot.get_command("wrappedset games description"))
                 guild = SimpleNamespace(id=111, voice_channels=[], stage_channels=[],
                                         get_member=lambda _: None)
